@@ -34,13 +34,17 @@ Verify before capturing:
 ### Step 2 — Choose Sample Rate & Hardware OSR
 SigCapFW automatically selects the maximum 0-drop Core-1 boxcar oversampling ratio (`--osr 0`, default) for the chosen output rate:
 
-| Rate (`-r`) | Auto OSR | Unloaded Current Noise Floor | Bandwidth (Nyquist) | Data Rate (raw u16) | Best Use Case |
+| Rate (`-r`) | Auto OSR | Unloaded `I_ac` (Raw / Flt) | Bandwidth (Nyquist) | Data Rate (raw u16) | Best Use Case |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `5000` | `64×` | ~7 mA | 2.5 kHz | 20 KB/s | Ultra-low-noise power/harmonics (up to H50) |
-| `10000` | `34×` | ~9 mA | 5.0 kHz | 40 KB/s | Default sweet spot for appliances & NILM trends |
-| `20000` | `17×` | ~13 mA | 10 kHz | 80 KB/s | Balanced waveform + mid-band switching harmonics |
-| `40000` | `7×` | ~20 mA | 20 kHz | 160 KB/s | Fast transients / inrush / SMPS harmonics |
-| `80000` | `2×` | ~27 mA | 40 kHz | 320 KB/s | Max 0-drop gapless streaming (full NILM signature) |
+| `5000` | `64×` | `6.7 / 6.7 mA` | 2.5 kHz | 20 KB/s | Ultra-low-noise power/harmonics (up to H50) |
+| `10000` | `36×` | `8.6 / 8.6 mA` | 5.0 kHz | 40 KB/s | Default sweet spot for appliances & NILM trends |
+| `20000` | `18×` | `12.9 / 12.9 mA` | 10 kHz | 80 KB/s | Balanced waveform + mid-band switching harmonics |
+| `40000` | `9×` | `18.2 / 11.2 mA` | 20 kHz | 160 KB/s | Fast transients / inrush / SMPS harmonics |
+| `80000` | `4×` | `30.3 / 13.8 mA` | 40 kHz | 320 KB/s | Balanced NILM signature capture (low storage) |
+| `100000` | `3×` | `29.6 / 11.0 mA` | 50 kHz | 400 KB/s | Low filtered noise up to 50 kHz Nyquist |
+| `250000` | `1×` | `68.0 / 12.2 mA` | 125 kHz | 1.0 MB/s | **Cleanest wideband** (`0–120 kHz` spur-free; REV A `629.3 kHz` carrier folds to `120.7 kHz`) |
+| `300000` | `1×` | `68.0 / ~13 mA` | 150 kHz | 1.2 MB/s | Wideband SMPS/ballast harmonics (`629.3 kHz` folds to `29.3 kHz`) |
+| `320000` | `1×` | `68.0 / 24.6 mA` | 160 kHz | 1.28 MB/s | Max 0-drop gapless streaming (10.24 Mbps sustained) |
 
 ### Step 3 — Record Raw Data (Always Save `.npz` When Iterating)
 Prefer saving lossless `.npz` (`4 bytes/sample pair`) so you can run multiple analyses or custom Python scripts without re-capturing:
@@ -145,3 +149,4 @@ sigcap monitor --host <host> -i 1.0 -r 10000 -c 60 --json
 - **Electrical interpretation tips**:
   - Electronic CFL/LED/SMPS loads without active PFC naturally show high `crest_factor` (3–5×), low `power_factor` (0.45–0.65), high odd-harmonic `thd_i_pct` (>80%), and high `displacement_pf` (>0.9). This is normal load physics, not a sensor defect.
   - `tag: "CHOP"` in `peaks_i`/`peaks_v` identifies the AMC3302/AMC3330 isolated amplifier chopper tone (~30.6 kHz or its Nyquist alias at lower sample rates).
+  - On REV A hardware, a narrowband `~629.3 kHz` carrier from the isolated front-end aliases to `10.7 kHz` at `160/320 kSPS`, `29.3 kHz` at `200/300 kSPS`, and `120.7 kHz` at `250 kSPS` — prefer `250 kSPS` for the cleanest wideband spectrum (`0–120 kHz` spur-free) or `80/100 kSPS` with Auto OSR for low-noise NILM.

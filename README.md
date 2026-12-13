@@ -3,7 +3,7 @@
 Headless command-line tool and Python SDK for **SigCap** isolated dual-channel AC waveform & power capture hardware.
 
 - **Hardware:** [MAWoodMain/SigCapHW](https://github.com/MAWoodMain/SigCapHW) (REV A — ESP32-S3 + dual ADS8681W + AMC3330/AMC3302)
-- **Firmware:** [MAWoodMain/SigCapFW](https://github.com/MAWoodMain/SigCapFW) (v0.5.1+ gapless Core-1 streaming + OSR)
+- **Firmware:** [MAWoodMain/SigCapFW](https://github.com/MAWoodMain/SigCapFW) (v0.6.0+ gapless Core-1 IRAM-polled streaming up to 320 kSPS + OSR)
 - **Web App:** [MAWoodMain/SigCapSW](https://github.com/MAWoodMain/SigCapSW) (interactive browser recorder)
 - **AI Agent & Automation Guide:** [AGENTS.md](AGENTS.md)
 
@@ -80,11 +80,11 @@ sigcap status --json
 
 ### 2. Gapless Recording with Harmonics & Lossless Archive
 ```bash
-# Record 5 seconds @ 10 kSPS (34x auto OSR, ~9 mA noise floor), fail if any sample drops
+# Record 5 seconds @ 10 kSPS (36x auto OSR, ~8.6 mA noise floor), fail if any sample drops
 sigcap record -d 5 -r 10000 --harmonics --fail-on-drop -o lamp_5s.npz
 
-# Same capture with machine-readable JSON output for scripts / agents
-sigcap record -d 5 -r 10000 --harmonics --fail-on-drop -o lamp_5s.npz --json
+# High-speed wideband capture @ 250 kSPS (0-120 kHz clean Nyquist) or 320 kSPS (max gapless)
+sigcap record -d 5 -r 250000 --harmonics --fail-on-drop -o wideband_5s.npz --json
 ```
 
 ### 3. Export CSV (with Microsecond UTC Timestamps) & Cycle-Locked Trend
@@ -127,13 +127,20 @@ sigcap adc clear-alarms --json
 
 With `--osr 0` (default), SigCapFW automatically applies the highest zero-drop Core-1 boxcar oversampling ratio:
 
-| Sample Rate (`-r`) | Auto OSR | Unloaded Current Noise Floor | Nyquist Bandwidth | Raw Storage (`.npz`) |
+| Sample Rate (`-r`) | Auto OSR | Unloaded `I_ac` (Raw / Soft-Flt) | Nyquist Bandwidth | Raw Storage (`.npz`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `5000` Hz | `64×` | ~7 mA | 2.5 kHz | 1.2 MB/min |
-| `10000` Hz | `34×` | ~9 mA | 5.0 kHz | 2.4 MB/min |
-| `20000` Hz | `17×` | ~13 mA | 10 kHz | 4.8 MB/min |
-| `40000` Hz | `7×` | ~20 mA | 20 kHz | 9.6 MB/min |
-| `80000` Hz | `2×` | ~27 mA | 40 kHz | 19.2 MB/min |
+| `5000` Hz | `64×` | `6.7 mA` / `6.7 mA` | 2.5 kHz | 1.2 MB/min |
+| `10000` Hz | `36×` | `8.6 mA` / `8.6 mA` | 5.0 kHz | 2.4 MB/min |
+| `20000` Hz | `18×` | `12.9 mA` / `12.9 mA` | 10 kHz | 4.8 MB/min |
+| `40000` Hz | `9×` | `18.2 mA` / `11.2 mA` | 20 kHz | 9.6 MB/min |
+| `50000` Hz | `7×` | `21.2 mA` / `10.8 mA` | 25 kHz | 12.0 MB/min |
+| `80000` Hz | `4×` | `30.3 mA` / `13.8 mA` | 40 kHz | 19.2 MB/min |
+| `100000` Hz | `3×` | `29.6 mA` / `11.0 mA` | 50 kHz | 24.0 MB/min |
+| `120000` Hz | `2×` | `51.5 mA` / `12.3 mA` | 60 kHz | 28.8 MB/min |
+| `200000` Hz | `1×` | `68.0 mA` / `13.2 mA` | 100 kHz | 48.0 MB/min |
+| `250000` Hz | `1×` | `68.0 mA` / `12.2 mA` | 125 kHz (`0–120 kHz` clean) | 60.0 MB/min |
+| `300000` Hz | `1×` | `68.0 mA` / `~13 mA` | 150 kHz | 72.0 MB/min |
+| `320000` Hz | `1×` | `68.0 mA` / `24.6 mA` | 160 kHz (max gapless) | 76.8 MB/min |
 
 ---
 

@@ -316,8 +316,8 @@ class HttpClient:
         sclk_hz: int = 26666667,
     ) -> Iterator[tuple[BinaryHeader, StreamChunkHeader, np.ndarray, np.ndarray, int]]:
         """Yield (stream_hdr, chunk_hdr, i_codes, v_codes, eff_osr) continuously over HTTP."""
-        rate_clamped = max(500, min(160000, int(rate_hz)))
-        chunk_pairs = chunk if chunk is not None else max(64, min(4096, round(rate_clamped * 0.04)))
+        rate_clamped = max(500, min(320000, int(rate_hz)))
+        chunk_pairs = chunk if chunk is not None else max(64, min(8192, round(rate_clamped * 0.04)))
         q = urllib.parse.urlencode(
             {
                 "rate_hz": rate_clamped,
@@ -340,7 +340,7 @@ class HttpClient:
 
             decoder = ContinuousStreamDecoder()
             while True:
-                data = resp.read1(16384) if hasattr(resp, "read1") else resp.read(4096)
+                data = resp.read1(65536) if hasattr(resp, "read1") else resp.read(16384)
                 if not data:
                     break
                 for chdr, ic, vc in decoder.feed(data):
