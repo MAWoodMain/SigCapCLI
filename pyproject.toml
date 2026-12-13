@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sigcap-cli"
+version = "0.1.0"
+description = "Headless CLI and Python SDK for SigCap isolated dual-channel AC waveform & power capture hardware"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "MAWoodMain" }]
+keywords = ["sigcap", "esp32", "oscilloscope", "nilm", "power-quality", "waveform", "harmonics", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=1.24",
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+sigcap = "sigcap.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/MAWoodMain/SigCapSW"
+Firmware = "https://github.com/MAWoodMain/SigCapFW"
+Hardware = "https://github.com/MAWoodMain/SigCapHW"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
