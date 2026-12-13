@@ -1,64 +1,198 @@
-# SigCap CLI & Python SDK (`sigcap-cli`)
+# SigCapCLI (`sigcap-cli`)
 
-Headless command-line tool and Python library for [SigCap](https://github.com/MAWoodMain/SigCapHW) isolated dual-channel AC waveform & power capture hardware ([SigCapFW](https://github.com/MAWoodMain/SigCapFW) / [SigCapSW](https://github.com/MAWoodMain/SigCapSW)).
+Headless command-line tool and Python SDK for **SigCap** isolated dual-channel AC waveform & power capture hardware.
 
-Designed for headless bench automation, NILM data collection pipelines, CI checks, and agentic workflows (`--json` everywhere, strict exit codes, lossless `.npz` / `.csv` exports, and offline analysis).
+- **Hardware:** [MAWoodMain/SigCapHW](https://github.com/MAWoodMain/SigCapHW) (REV A — ESP32-S3 + dual ADS8681W + AMC3330/AMC3302)
+- **Firmware:** [MAWoodMain/SigCapFW](https://github.com/MAWoodMain/SigCapFW) (v0.5.1+ gapless Core-1 streaming + OSR)
+- **Web App:** [MAWoodMain/SigCapSW](https://github.com/MAWoodMain/SigCapSW) (interactive browser recorder)
+- **AI Agent & Automation Guide:** [AGENTS.md](AGENTS.md)
 
-## Install
+Designed for headless bench testing, automated NILM data collection, CI verification, and AI agent integration (`--json` everywhere, strict exit codes, compact lossless `.npz` archives, microsecond-timestamped CSV/TSV export, and offline harmonic/peak analysis).
+
+---
+
+## Installation
+
+Requires Python 3.10+ (`numpy` and `pyserial` are the only runtime dependencies).
 
 ```bash
-pip install -e /home/matt/code/SigCapCLI
-# or once pushed to GitHub:
-# pip install git+https://github.com/MAWoodMain/SigCapCLI.git
+# Install directly from GitHub
+pip install git+https://github.com/MAWoodMain/SigCapCLI.git
+
+# Or install editable from a local clone
+git clone https://github.com/MAWoodMain/SigCapCLI.git
+cd SigCapCLI
+pip install -e .
 ```
 
-## Quick Start
+Verify installation:
 
 ```bash
-# Discover attached USB and mDNS SigCap units
+sigcap --version
+```
+
+---
+
+## Target Selection
+
+Every hardware command accepts target flags (before or after the subcommand) or environment variables:
+
+| Method | Example | Notes |
+| :--- | :--- | :--- |
+| Flag (Wi-Fi/LAN) | `sigcap status --host 10.0.3.187` | Supports IP or mDNS (`sigcap-8c08.local`). Required for long gapless streaming. |
+| Flag (USB-C) | `sigcap status --usb` or `--port /dev/ttyACM0` | Auto-picks Espressif USB Serial/JTAG (`VID 0x303A`). |
+| Environment | `export SIGCAP_HOST=10.0.3.187` or `SIGCAP_PORT=/dev/ttyACM0` | Ideal for shell sessions, CI, and agents. |
+| Auto-discovery | `sigcap status` (no flags) | Falls back to first attached USB device, then mDNS (`avahi-browse`). |
+
+Global flags available on all commands:
+- `--json` — Emit deterministic machine-readable JSON on `stdout` (progress goes to `stderr`).
+- `-q`, `--quiet` — Suppress stderr progress bar.
+- `--timeout <sec>` — Transport timeout (default `10.0`).
+
+---
+
+## CLI Command Reference
+
+| Command | Purpose |
+| :--- | :--- |
+| `sigcap discover` | List attached USB-C SigCap ports and mDNS `_http._tcp` SigCap units. |
+| `sigcap status` | Query board rev, FW version, die temp, power source, Wi-Fi, ADC ranges, and calibration. |
+| `sigcap record` | **Gapless continuous raw streaming** (`/api/stream/continuous`) for `-d <sec>` or `-n <samples>`. |
+| `sigcap capture` | Single synchronous block capture (64–262,144 pairs; works over both HTTP and USB). |
+| `sigcap analyze <file>` | Offline stats, harmonic analyzer (`H1–H25`, THD, phase, DPF/DF), and spectral peak table on `.npz` or `.csv`. |
+| `sigcap monitor` | Live streaming telemetry table or NDJSON (`--json`) at `-i <sec>` intervals. |
+| `sigcap wifi <status\|scan\|set\|clear>` | Inspect, scan, provision (with `autoconnect` default ON), or clear Wi-Fi credentials in NVS. |
+| `sigcap adc <regs\|read\|config\|clear-alarms>` | Dump ADS8681W registers, spot-read samples, change input ranges, or clear AVDD droop latches. |
+| `sigcap cal <get\|zero\|set\|reset>` | Inspect, zero-offset calibrate (`--channel i\|v\|both`), write manual constants, or reset NVS calibration. |
+| `sigcap selftest` | Run firmware self-test suite (T1–T11). |
+| `sigcap reboot` | Reboot the SigCap board cleanly. |
+
+---
+
+## Common Usage Examples
+
+### 1. Discover & Check Status
+```bash
 sigcap discover --json
-
-# Set default target via env var (or pass --host / --port / --usb on any command)
 export SIGCAP_HOST=10.0.3.187
-
-# Inspect hardware status
 sigcap status --json
+```
 
-# Record 5 seconds of gapless 10 kSPS (34x OSR) raw waveform + harmonics + lossless NPZ
+### 2. Gapless Recording with Harmonics & Lossless Archive
+```bash
+# Record 5 seconds @ 10 kSPS (34x auto OSR, ~9 mA noise floor), fail if any sample drops
+sigcap record -d 5 -r 10000 --harmonics --fail-on-drop -o lamp_5s.npz
+
+# Same capture with machine-readable JSON output for scripts / agents
 sigcap record -d 5 -r 10000 --harmonics --fail-on-drop -o lamp_5s.npz --json
+```
 
-# Export directly to CSV with microsecond UTC timestamps + cycle-locked trend CSV
-sigcap record -d 2 -r 80000 --filter -o wave.csv --trend-out trend.csv
+### 3. Export CSV (with Microsecond UTC Timestamps) & Cycle-Locked Trend
+```bash
+sigcap record -d 2 -r 80000 --filter -o wave.csv --trend-out trend.csv --trend-interval-ms 100
+```
+- Pass `--include-codes` to include raw `uint16` ADC codes (`v_code`, `i_code`).
+- Pass `--no-abs-time` to omit `timestamp_iso`.
+- Use `.tsv` extension for tab-separated output, or `.npz` + `--compress` for compressed NumPy archives.
 
-# Offline harmonic & spectral peak analysis on a saved recording
-sigcap analyze lamp_5s.npz --json
+### 4. Offline Analysis of Saved Recordings
+```bash
+sigcap analyze lamp_5s.npz
+sigcap analyze lamp_5s.npz --filter --max-harmonic 25 --top-peaks 15 --json
+sigcap analyze wave.csv --json
+```
 
-# Live NDJSON telemetry monitor (1 JSON line every 0.5 s)
-sigcap monitor -i 0.5 -c 10 --json
+### 5. Live Telemetry Monitor (NDJSON Stream)
+```bash
+# Human table
+sigcap monitor -i 0.5 -r 10000
 
-# Headless Wi-Fi provisioning over USB-C (autoconnect defaults ON)
-sigcap wifi set --usb --ssid "MyWiFi" --password "secret"
+# Pipe newline-delimited JSON into jq, log files, or agent loops
+sigcap monitor -i 1.0 -c 30 --json | tee telemetry.jsonl
+```
 
-# Zero-offset calibration (unloaded) & AVDD alarm clear
-sigcap cal zero --channel both --json
+### 6. Headless Provisioning & Calibration
+```bash
+# Provision Wi-Fi over USB-C (autoconnect defaults ON)
+sigcap wifi set --usb --ssid "MyNetwork" --password "secret" --hostname sigcap-lab
+
+# Zero-offset calibrate unloaded current channel and clear latched AVDD droop flag
+sigcap cal zero --channel i --json
 sigcap adc clear-alarms --json
 ```
 
+---
+
+## Sample Rate & Hardware Oversampling Reference
+
+With `--osr 0` (default), SigCapFW automatically applies the highest zero-drop Core-1 boxcar oversampling ratio:
+
+| Sample Rate (`-r`) | Auto OSR | Unloaded Current Noise Floor | Nyquist Bandwidth | Raw Storage (`.npz`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `5000` Hz | `64×` | ~7 mA | 2.5 kHz | 1.2 MB/min |
+| `10000` Hz | `34×` | ~9 mA | 5.0 kHz | 2.4 MB/min |
+| `20000` Hz | `17×` | ~13 mA | 10 kHz | 4.8 MB/min |
+| `40000` Hz | `7×` | ~20 mA | 20 kHz | 9.6 MB/min |
+| `80000` Hz | `2×` | ~27 mA | 40 kHz | 19.2 MB/min |
+
+---
+
+## File Formats
+
+### Lossless `.npz` Archive (Recommended for Archiving & Python)
+Stores raw `uint16` ADC codes (`4 bytes/sample pair`, identical to hardware wire format) plus full calibration and capture metadata:
+- `i_codes`: `uint16` array of shape `(N,)`
+- `v_codes`: `uint16` array of shape `(N,)`
+- `metadata_json`: JSON string containing `sample_rate_hz`, `start_time_s`, `eff_osr`, `dropped_samples`, `gap_indices`, and full `BinaryHeader` calibration/range constants.
+
+### CSV / TSV Waveform Export
+Starts with a `# SigCap capture ...` metadata comment, followed by columns:
+`index,time_s,timestamp_iso,v_volts,i_amps,power_w` (plus optional `v_code,i_code`).
+
+---
+
 ## Exit Codes
 
-- `0` — Success
-- `1` — Transport, CLI, or device error
-- `2` — Data integrity error (CRC-32 mismatch, dropped samples with `--fail-on-drop`, or self-test failure)
+- `0` — Command succeeded.
+- `1` — Transport, connection, argument, or device error.
+- `2` — Data integrity error (header/payload CRC-32 mismatch, dropped samples when `--fail-on-drop` is set, or self-test failure).
 
-## Python SDK Example
+---
+
+## Python SDK
 
 ```python
-from sigcap import connect, compute_stats, analyze_harmonics, save_npz
+from sigcap import (
+    connect,
+    compute_stats,
+    analyze_harmonics,
+    apply_soft_filter,
+    save_npz,
+    load_npz,
+)
 
+# Record 3 seconds over Wi-Fi
 client = connect(host="10.0.3.187")
-cap = client.record(duration_s=2.0, rate_hz=10_000, osr=0)
-stats = compute_stats(cap.v_volts(), cap.i_amps(), cap.sample_rate_hz)
-harm = analyze_harmonics(cap.v_volts(), cap.i_amps(), cap.sample_rate_hz)
-save_npz("capture.npz", cap)
-print(stats["real_power_w"], harm["thd_i_pct"])
+cap = client.record(duration_s=3.0, rate_hz=10_000, osr=0)
+client.close()
+
+# Save lossless compact archive
+save_npz("bench_run.npz", cap)
+
+# Compute stats & harmonics (raw or soft-filtered)
+v, i = cap.v_volts(), cap.i_amps()
+vf, if_ = apply_soft_filter(v, i, cap.sample_rate_hz, lpf_hz=10_000.0)
+stats = compute_stats(vf, if_, cap.sample_rate_hz)
+harm = analyze_harmonics(vf, if_, cap.sample_rate_hz, max_harmonic=25)
+
+print(f"V={stats['voltage']['rms']:.2f} V  I={stats['current']['rms']*1000:.2f} mA  P={stats['real_power_w']:.2f} W")
+print(f"THD_I={harm['thd_i_pct']:.1f}%  DPF={harm['displacement_pf']:.3f}")
+```
+
+---
+
+## Development & Testing
+
+```bash
+python3 -m unittest discover -s tests -v
 ```

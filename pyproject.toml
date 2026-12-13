@@ -34,7 +34,10 @@ dev = [
 sigcap = "sigcap.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/MAWoodMain/SigCapSW"
+Homepage = "https://github.com/MAWoodMain/SigCapCLI"
+Repository = "https://github.com/MAWoodMain/SigCapCLI"
+Issues = "https://github.com/MAWoodMain/SigCapCLI/issues"
+WebApp = "https://github.com/MAWoodMain/SigCapSW"
 Firmware = "https://github.com/MAWoodMain/SigCapFW"
 Hardware = "https://github.com/MAWoodMain/SigCapHW"
 
